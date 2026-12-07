@@ -1,18 +1,10 @@
-// Node server for Lab 5 and the Kambaz course / module APIs.
+// Node server for Lab 5, Lab 6, and the Kambaz APIs.
+// Mongo is used only when DATABASE_CONNECTION_STRING is set.
 import cors from "cors";
 import express from "express";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbDir = path.join(__dirname, "../a1/app/(kambaz)/database");
-
-const readJson = (name) =>
-  JSON.parse(fs.readFileSync(path.join(dbDir, name), "utf8"));
-
-let courses = readJson("courses.json");
-let modules = readJson("modules.json");
+import { connectDb, mongoStatus } from "./db.js";
+import * as data from "./data.js";
+import { seed } from "./data.js";
 
 const assignment = {
   id: 1,
@@ -30,13 +22,6 @@ const mod = {
   course: "RS101",
 };
 
-let todos = [
-  { id: 1, title: "Task 1", completed: false, description: "First todo" },
-  { id: 2, title: "Task 2", completed: true, description: "Second todo" },
-  { id: 3, title: "Task 3", completed: false, description: "Third todo" },
-  { id: 4, title: "Task 4", completed: true, description: "Fourth todo" },
-];
-
 const num = (value) => Number(value);
 
 const calc = (operation, a, b) => {
@@ -47,9 +32,15 @@ const calc = (operation, a, b) => {
   return 0;
 };
 
+const userIdFrom = (body) => body?.userId || body?.user || body?._id;
+
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const wrap = (fn) => (req, res, next) => {
+  Promise.resolve(fn(req, res)).catch(next);
+};
 
 app.get("/", (req, res) => {
   res.send("Kambaz Node Server");
@@ -97,16 +88,24 @@ app.get("/lab5/module/name", (req, res) => {
 });
 
 app.get("/lab5/todos", (req, res) => {
-  const { completed } = req.query;
-  if (completed === undefined) {
-    res.json(todos);
-    return;
-  }
-  const want = completed === "true";
-  res.json(todos.filter((todo) => todo.completed === want));
+  res.json([
+    { id: 1, title: "Task 1", completed: false, description: "First todo" },
+    { id: 2, title: "Task 2", completed: true, description: "Second todo" },
+    { id: 3, title: "Task 3", completed: false, description: "Third todo" },
+    { id: 4, title: "Task 4", completed: true, description: "Fourth todo" },
+  ].filter((todo) => {
+    if (req.query.completed === undefined) return true;
+    return todo.completed === (req.query.completed === "true");
+  }));
 });
 
 app.get("/lab5/todos/:id", (req, res) => {
+  const todos = [
+    { id: 1, title: "Task 1", completed: false, description: "First todo" },
+    { id: 2, title: "Task 2", completed: true, description: "Second todo" },
+    { id: 3, title: "Task 3", completed: false, description: "Third todo" },
+    { id: 4, title: "Task 4", completed: true, description: "Fourth todo" },
+  ];
   const todo = todos.find((item) => String(item.id) === req.params.id);
   if (!todo) {
     res.status(404).send("Todo not found");
@@ -115,59 +114,301 @@ app.get("/lab5/todos/:id", (req, res) => {
   res.json(todo);
 });
 
-app.get("/api/courses", (req, res) => {
-  res.json(courses);
-});
+const registerLab6 = (prefix) => {
+  app.get(`${prefix}/status`, (req, res) => {
+    res.json(mongoStatus());
+  });
 
-app.post("/api/courses", (req, res) => {
-  const course = { ...req.body, _id: req.body?._id || String(Date.now()) };
-  courses = [...courses, course];
-  res.json(course);
-});
-
-app.put("/api/courses/:id", (req, res) => {
-  courses = courses.map((course) =>
-    course._id === req.params.id ? { ...course, ...req.body } : course,
+  app.get(
+    `${prefix}/todos`,
+    wrap(async (req, res) => {
+      res.json(await data.listTodos(req.query.completed));
+    }),
   );
-  const updated = courses.find((course) => course._id === req.params.id);
-  res.json(updated ?? {});
-});
 
-app.delete("/api/courses/:id", (req, res) => {
-  courses = courses.filter((course) => course._id !== req.params.id);
-  res.sendStatus(200);
-});
-
-app.get("/api/courses/:courseId/modules", (req, res) => {
-  res.json(modules.filter((item) => item.course === req.params.courseId));
-});
-
-app.post("/api/courses/:courseId/modules", (req, res) => {
-  const module = {
-    _id: req.body?._id || String(Date.now()),
-    name: req.body?.name || "New Module",
-    description: req.body?.description || "",
-    course: req.params.courseId,
-    lessons: req.body?.lessons || [],
-  };
-  modules = [...modules, module];
-  res.json(module);
-});
-
-app.put("/api/modules/:id", (req, res) => {
-  modules = modules.map((item) =>
-    item._id === req.params.id ? { ...item, ...req.body } : item,
+  app.get(
+    `${prefix}/todos/:id`,
+    wrap(async (req, res) => {
+      const todo = await data.getTodo(req.params.id);
+      if (!todo) {
+        res.status(404).send("Todo not found");
+        return;
+      }
+      res.json(todo);
+    }),
   );
-  const updated = modules.find((item) => item._id === req.params.id);
-  res.json(updated ?? {});
-});
 
-app.delete("/api/modules/:id", (req, res) => {
-  modules = modules.filter((item) => item._id !== req.params.id);
-  res.sendStatus(200);
+  app.post(
+    `${prefix}/todos`,
+    wrap(async (req, res) => {
+      res.json(await data.createTodo(req.body));
+    }),
+  );
+
+  app.put(
+    `${prefix}/todos/:id`,
+    wrap(async (req, res) => {
+      const todo = await data.updateTodo(req.params.id, req.body);
+      if (!todo) {
+        res.status(404).send("Todo not found");
+        return;
+      }
+      res.json(todo);
+    }),
+  );
+
+  app.delete(
+    `${prefix}/todos/:id`,
+    wrap(async (req, res) => {
+      await data.deleteTodo(req.params.id);
+      res.sendStatus(200);
+    }),
+  );
+};
+
+registerLab6("/lab6");
+registerLab6("/api/lab6");
+
+app.post(
+  "/api/users/signup",
+  wrap(async (req, res) => {
+    const result = await data.createUser(req.body);
+    if (!result.created) {
+      res.status(400).json({ message: "Username already taken" });
+      return;
+    }
+    res.json(result.user);
+  }),
+);
+
+app.post(
+  "/api/users/signin",
+  wrap(async (req, res) => {
+    const user = await data.signin(req.body?.username, req.body?.password);
+    if (!user) {
+      res.status(401).json({ message: "Invalid credentials" });
+      return;
+    }
+    res.json(user);
+  }),
+);
+
+app.get(
+  "/api/users",
+  wrap(async (req, res) => {
+    res.json(await data.listUsers(req.query.role, req.query.name));
+  }),
+);
+
+app.post(
+  "/api/users",
+  wrap(async (req, res) => {
+    const result = await data.createUser(req.body);
+    if (!result.created) {
+      res.status(400).json({ message: "Username already taken" });
+      return;
+    }
+    res.json(result.user);
+  }),
+);
+
+app.get(
+  "/api/users/:id",
+  wrap(async (req, res) => {
+    const user = await data.getUser(req.params.id);
+    if (!user) {
+      res.status(404).send("User not found");
+      return;
+    }
+    res.json(user);
+  }),
+);
+
+app.put(
+  "/api/users/:id",
+  wrap(async (req, res) => {
+    res.json((await data.updateUser(req.params.id, req.body)) ?? {});
+  }),
+);
+
+app.delete(
+  "/api/users/:id",
+  wrap(async (req, res) => {
+    await data.deleteUser(req.params.id);
+    res.sendStatus(200);
+  }),
+);
+
+app.get(
+  "/api/courses",
+  wrap(async (req, res) => {
+    res.json(await data.listCourses());
+  }),
+);
+
+app.post(
+  "/api/courses",
+  wrap(async (req, res) => {
+    res.json(await data.createCourse(req.body));
+  }),
+);
+
+app.put(
+  "/api/courses/:id",
+  wrap(async (req, res) => {
+    res.json((await data.updateCourse(req.params.id, req.body)) ?? {});
+  }),
+);
+
+app.delete(
+  "/api/courses/:id",
+  wrap(async (req, res) => {
+    await data.deleteCourse(req.params.id);
+    res.sendStatus(200);
+  }),
+);
+
+app.get(
+  "/api/courses/:courseId/modules",
+  wrap(async (req, res) => {
+    res.json(await data.listModules(req.params.courseId));
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/modules",
+  wrap(async (req, res) => {
+    res.json(await data.createModule(req.params.courseId, req.body));
+  }),
+);
+
+app.put(
+  "/api/modules/:id",
+  wrap(async (req, res) => {
+    res.json((await data.updateModule(req.params.id, req.body)) ?? {});
+  }),
+);
+
+app.delete(
+  "/api/modules/:id",
+  wrap(async (req, res) => {
+    await data.deleteModule(req.params.id);
+    res.sendStatus(200);
+  }),
+);
+
+app.get(
+  "/api/courses/:courseId/assignments",
+  wrap(async (req, res) => {
+    res.json(await data.listAssignments(req.params.courseId));
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/assignments",
+  wrap(async (req, res) => {
+    res.json(await data.createAssignment(req.params.courseId, req.body));
+  }),
+);
+
+app.put(
+  "/api/assignments/:id",
+  wrap(async (req, res) => {
+    res.json((await data.updateAssignment(req.params.id, req.body)) ?? {});
+  }),
+);
+
+app.delete(
+  "/api/assignments/:id",
+  wrap(async (req, res) => {
+    await data.deleteAssignment(req.params.id);
+    res.sendStatus(200);
+  }),
+);
+
+app.get(
+  "/api/courses/:courseId/users",
+  wrap(async (req, res) => {
+    res.json(await data.usersInCourse(req.params.courseId));
+  }),
+);
+
+app.post(
+  "/api/users/:userId/courses/:courseId",
+  wrap(async (req, res) => {
+    res.json(await data.enroll(req.params.userId, req.params.courseId));
+  }),
+);
+
+app.delete(
+  "/api/users/:userId/courses/:courseId",
+  wrap(async (req, res) => {
+    await data.unenroll(req.params.userId, req.params.courseId);
+    res.sendStatus(200);
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/users/:userId",
+  wrap(async (req, res) => {
+    res.json(await data.enroll(req.params.userId, req.params.courseId));
+  }),
+);
+
+app.delete(
+  "/api/courses/:courseId/users/:userId",
+  wrap(async (req, res) => {
+    await data.unenroll(req.params.userId, req.params.courseId);
+    res.sendStatus(200);
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/enroll",
+  wrap(async (req, res) => {
+    res.json(await data.enroll(userIdFrom(req.body), req.params.courseId));
+  }),
+);
+
+app.delete(
+  "/api/courses/:courseId/enroll",
+  wrap(async (req, res) => {
+    await data.unenroll(userIdFrom(req.body) || req.query.userId, req.params.courseId);
+    res.sendStatus(200);
+  }),
+);
+
+app.post(
+  "/api/enrollments",
+  wrap(async (req, res) => {
+    const userId = req.body?.user || req.body?.userId;
+    const courseId = req.body?.course || req.body?.courseId;
+    res.json(await data.enroll(userId, courseId));
+  }),
+);
+
+app.delete(
+  "/api/enrollments/:userId/:courseId",
+  wrap(async (req, res) => {
+    await data.unenroll(req.params.userId, req.params.courseId);
+    res.sendStatus(200);
+  }),
+);
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ message: "Server error" });
 });
 
 const port = process.env.PORT || 4000;
-app.listen(port, () => {
-  console.log(`Kambaz server listening on ${port}`);
-});
+
+connectDb()
+  .then(() => seed())
+  .catch((err) => {
+    console.error("Mongo connection failed", err.message);
+  })
+  .finally(() => {
+    app.listen(port, () => {
+      console.log(`Kambaz server listening on ${port}`);
+    });
+  });

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiBase } from "../../client";
 import * as db from "../../database";
+import { signIn } from "../../session";
 import { useAccountContext } from "../AccountContext";
 
 export default function Signin() {
@@ -14,7 +16,25 @@ export default function Signin() {
   const { setCurrentUser } = useAccountContext();
   const router = useRouter();
 
-  const signin = () => {
+  const signin = async () => {
+    const base = apiBase();
+    if (base) {
+      try {
+        const response = await fetch(`${base}/api/users/signin`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(credentials),
+        });
+        if (response.ok) {
+          setCurrentUser(await response.json());
+          signIn();
+          router.push("/dashboard");
+          return;
+        }
+      } catch {
+        // local json still works if the server is down
+      }
+    }
     const user = db.users.find(
       (u) =>
         u.username === credentials.username &&
@@ -22,6 +42,7 @@ export default function Signin() {
     );
     if (!user) return;
     setCurrentUser(user);
+    signIn();
     router.push("/dashboard");
   };
 

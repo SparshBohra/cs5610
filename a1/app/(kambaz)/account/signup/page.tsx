@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiBase } from "../../client";
 import { signIn } from "../../session";
 
 export default function Signup() {
   const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
   return (
     <div id="wd-signup-screen" className="max-w-md">
@@ -15,6 +19,8 @@ export default function Signup() {
       </label>
       <input
         id="wd-username"
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
         className="mb-3 w-full rounded border border-neutral-300 px-3 py-2"
       />
       <label htmlFor="wd-password" className="mb-1 block text-sm">
@@ -23,6 +29,8 @@ export default function Signup() {
       <input
         id="wd-password"
         type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
         className="mb-3 w-full rounded border border-neutral-300 px-3 py-2"
       />
       <label htmlFor="wd-verify" className="mb-1 block text-sm">
@@ -36,7 +44,15 @@ export default function Signup() {
       <button
         type="button"
         className="rounded bg-red-600 px-4 py-2 text-white"
-        onClick={() => {
+        onClick={async () => {
+          const base = apiBase();
+          if (base && username) {
+            await fetch(`${base}/api/users/signup`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username, password, role: "STUDENT" }),
+            }).catch(() => {});
+          }
           signIn();
           router.push("/account/profile");
         }}
