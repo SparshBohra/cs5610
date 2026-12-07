@@ -104,7 +104,13 @@ export async function seed() {
     await AssignmentModel.insertMany(readJson("assignments.json"));
   }
   if ((await TodoModel.countDocuments()) === 0) {
-    await TodoModel.insertMany(todos);
+    await TodoModel.insertMany(
+      todos.map(({ title, description, completed }) => ({
+        title,
+        description,
+        completed,
+      })),
+    );
   }
 }
 
