@@ -33,6 +33,11 @@ export default async function Labs() {
           </Link>
         </li>
         <li>
+          <Link href="/labs/lab6" className="text-red-600 no-underline">
+            Lab 6
+          </Link>
+        </li>
+        <li>
           <Link href="/dashboard" className="text-red-600 no-underline">
             Kambaz
           </Link>
@@ -47,7 +52,7 @@ export default async function Labs() {
         </li>
         <li>
           <a
-            href="https://github.com/SparshBohra/cs5610/tree/a5/server"
+            href="https://github.com/SparshBohra/cs5610/tree/a6/server"
             className="text-red-600 no-underline"
           >
             Server GitHub

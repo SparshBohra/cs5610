@@ -1,6 +1,7 @@
 const RENDER_SERVER = "https://kambaz-a5.onrender.com";
 
-// base url for the node server
+// Kambaz calls the Node server. Set NEXT_PUBLIC_HTTP_SERVER to the A6
+// Render URL on that Vercel branch. Localhost still uses port 4000.
 export function apiBase() {
   const env = process.env.NEXT_PUBLIC_HTTP_SERVER?.replace(/\/$/, "");
   if (env && env.startsWith("http")) return env;

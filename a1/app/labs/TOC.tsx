@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/labs/lab3", id: "wd-lab3-link", label: "Lab 3" },
   { href: "/labs/lab4", id: "wd-lab4-link", label: "Lab 4" },
   { href: "/labs/lab5", id: "wd-lab5-link", label: "Lab 5" },
+  { href: "/labs/lab6", id: "wd-lab6-link", label: "Lab 6" },
   { href: "/dashboard", id: "wd-kambaz-link", label: "Kambaz" },
 ] as const;
 
@@ -55,7 +56,7 @@ export default function TOC({ serverUrl }: { serverUrl: string }) {
       </li>
       <li>
         <a
-          href="https://github.com/SparshBohra/cs5610/tree/a5/server"
+          href="https://github.com/SparshBohra/cs5610/tree/a6/server"
           id="wd-server-github"
           className="text-red-600 no-underline"
           target="_blank"
