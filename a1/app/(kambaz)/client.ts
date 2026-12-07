@@ -1,7 +1,11 @@
-// base url for the node server. falls back to this site when no server is set.
+const RENDER_SERVER = "https://kambaz-a5.onrender.com";
+
+// base url for the node server
 export function apiBase() {
-  const env = process.env.NEXT_PUBLIC_HTTP_SERVER;
-  if (env) return env.replace(/\/$/, "");
-  if (typeof window === "undefined") return "";
-  return window.location.origin;
+  const env = process.env.NEXT_PUBLIC_HTTP_SERVER?.replace(/\/$/, "");
+  if (env && env.startsWith("http")) return env;
+  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+    return "http://localhost:4000";
+  }
+  return RENDER_SERVER;
 }

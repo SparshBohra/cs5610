@@ -10,8 +10,13 @@ export default async function Lab5() {
         These links call the HTTP server at <a href={server}>{server}</a>.
       </p>
 
+      <h3>Environment</h3>
+      <p>
+        <code>NEXT_PUBLIC_HTTP_SERVER</code> = <code>{server}</code>
+      </p>
+
       <h3>Welcome</h3>
-      <a id="wd-lab5-welcome" href={link("/lab5/welcome")}>
+      <a id="wd-welcome-link" href={link("/lab5/welcome")}>
         Welcome
       </a>
 
