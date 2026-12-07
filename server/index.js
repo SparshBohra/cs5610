@@ -395,6 +395,73 @@ app.delete(
   }),
 );
 
+app.get(
+  "/api/users/:id/courses",
+  wrap(async (req, res) => {
+    res.json(await data.coursesForUser(req.params.id));
+  }),
+);
+
+app.get(
+  "/api/courses/:courseId/quizzes",
+  wrap(async (req, res) => {
+    res.json(await data.listQuizzes(req.params.courseId));
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/quizzes",
+  wrap(async (req, res) => {
+    res.json(await data.createQuiz(req.params.courseId));
+  }),
+);
+
+app.get(
+  "/api/quizzes/:id",
+  wrap(async (req, res) => {
+    const quiz = await data.getQuiz(req.params.id);
+    if (!quiz) {
+      res.status(404).send("Quiz not found");
+      return;
+    }
+    res.json(quiz);
+  }),
+);
+
+app.put(
+  "/api/quizzes/:id",
+  wrap(async (req, res) => {
+    res.json((await data.updateQuiz(req.params.id, req.body)) ?? {});
+  }),
+);
+
+app.delete(
+  "/api/quizzes/:id",
+  wrap(async (req, res) => {
+    await data.deleteQuiz(req.params.id);
+    res.sendStatus(200);
+  }),
+);
+
+app.get(
+  "/api/quizzes/:id/attempts",
+  wrap(async (req, res) => {
+    res.json(await data.listAttempts(req.params.id, req.query.user));
+  }),
+);
+
+app.post(
+  "/api/quizzes/:id/attempts",
+  wrap(async (req, res) => {
+    const result = await data.createAttempt(req.params.id, req.body);
+    if (result.error) {
+      res.status(400).json(result);
+      return;
+    }
+    res.json(result.attempt);
+  }),
+);
+
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ message: "Server error" });

@@ -53,12 +53,24 @@ const UserModel = mongoose.model("User", userSchema);
 const EnrollmentModel = mongoose.model("Enrollment", enrollmentSchema);
 const AssignmentModel = mongoose.model("Assignment", assignmentSchema);
 const TodoModel = mongoose.model("Lab6Todo", todoSchema);
+const quizSchema = new mongoose.Schema(
+  { _id: String, title: String, course: String, questions: { type: Array, default: [] } },
+  { strict: false, versionKey: false },
+);
+const attemptSchema = new mongoose.Schema(
+  { _id: String, quiz: String, user: String, course: String, answers: { type: Array, default: [] } },
+  { strict: false, versionKey: false },
+);
+const QuizModel = mongoose.model("Quiz", quizSchema);
+const AttemptModel = mongoose.model("Attempt", attemptSchema);
 
 let courses = readJson("courses.json");
 let modules = readJson("modules.json");
 let users = readJson("users.json");
 let enrollments = readJson("enrollments.json");
 let assignments = readJson("assignments.json");
+let quizzes = [];
+let attempts = [];
 let todos = [
   {
     _id: "1",
@@ -400,4 +412,138 @@ export async function deleteTodo(id) {
     return;
   }
   todos = todos.filter((todo) => String(todo._id) !== String(id));
+}
+
+const blankQuiz = (courseId) => ({
+  _id: newId(),
+  title: "Unnamed Quiz",
+  description: "",
+  course: courseId,
+  published: false,
+  quizType: "Graded Quiz",
+  assignmentGroup: "Quizzes",
+  points: 0,
+  shuffleAnswers: true,
+  timeLimit: 20,
+  multipleAttempts: false,
+  howManyAttempts: 1,
+  showCorrectAnswers: "Immediately",
+  accessCode: "",
+  oneQuestionAtATime: true,
+  webcamRequired: false,
+  lockQuestions: false,
+  due: "",
+  available: "",
+  until: "",
+  questions: [],
+});
+
+const pointsOf = (quiz) =>
+  (quiz.questions || []).reduce((sum, question) => sum + (Number(question.points) || 0), 0);
+
+export function gradeQuiz(quiz, answers) {
+  let score = 0;
+  const graded = (quiz.questions || []).map((question) => {
+    const points = Number(question.points) || 0;
+    const given = (answers || []).find((item) => item.questionId === question._id);
+    const value = given?.value ?? "";
+    let correct = false;
+    if (question.type === "truefalse") {
+      correct = String(value) === String(Boolean(question.correctTrue));
+    } else if (question.type === "blank") {
+      const accepted = (question.blanks || []).map((item) =>
+        String(item).trim().toLowerCase(),
+      );
+      correct = accepted.includes(String(value).trim().toLowerCase());
+    } else {
+      const right = (question.choices || []).find((choice) => choice.correct);
+      correct = Boolean(right) && String(value) === String(right.text);
+    }
+    if (correct) score += points;
+    return { questionId: question._id, value, correct };
+  });
+  return { score, possible: pointsOf(quiz), graded };
+}
+
+export async function listQuizzes(courseId) {
+  const rows = usingMongo()
+    ? await QuizModel.find({ course: courseId }).lean()
+    : quizzes.filter((quiz) => quiz.course === courseId);
+  return rows.map((quiz) => ({ ...quiz, points: pointsOf(quiz) }));
+}
+
+export async function getQuiz(id) {
+  const quiz = usingMongo()
+    ? await QuizModel.findById(id).lean()
+    : quizzes.find((item) => item._id === id);
+  if (!quiz) return null;
+  return { ...quiz, points: pointsOf(quiz) };
+}
+
+export async function createQuiz(courseId) {
+  const quiz = blankQuiz(courseId);
+  if (usingMongo()) return (await QuizModel.create(quiz)).toObject();
+  quizzes = [...quizzes, quiz];
+  return quiz;
+}
+
+export async function updateQuiz(id, body) {
+  const patch = withoutId(body);
+  if (Array.isArray(patch.questions)) patch.points = pointsOf({ questions: patch.questions });
+  if (usingMongo()) {
+    return QuizModel.findByIdAndUpdate(id, patch, { new: true }).lean();
+  }
+  quizzes = quizzes.map((quiz) =>
+    quiz._id === id ? { ...quiz, ...patch, _id: id } : quiz,
+  );
+  return quizzes.find((quiz) => quiz._id === id) ?? null;
+}
+
+export async function deleteQuiz(id) {
+  if (usingMongo()) {
+    await QuizModel.findByIdAndDelete(id);
+    await AttemptModel.deleteMany({ quiz: id });
+    return;
+  }
+  quizzes = quizzes.filter((quiz) => quiz._id !== id);
+  attempts = attempts.filter((attempt) => attempt.quiz !== id);
+}
+
+export async function listAttempts(quizId, userId) {
+  const rows = usingMongo()
+    ? await AttemptModel.find({ quiz: quizId, user: userId }).lean()
+    : attempts.filter((attempt) => attempt.quiz === quizId && attempt.user === userId);
+  return rows.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+}
+
+export async function createAttempt(quizId, body) {
+  const quiz = await getQuiz(quizId);
+  if (!quiz) return { error: "Quiz not found" };
+  const previous = await listAttempts(quizId, body.user);
+  const allowed = quiz.multipleAttempts ? Number(quiz.howManyAttempts) || 1 : 1;
+  if (previous.length >= allowed) return { error: "No attempts remaining" };
+  const result = gradeQuiz(quiz, body.answers || []);
+  const attempt = {
+    _id: newId(),
+    quiz: quizId,
+    course: quiz.course,
+    user: body.user,
+    score: result.score,
+    possible: result.possible,
+    answers: result.graded,
+    submittedAt: new Date().toISOString(),
+  };
+  if (usingMongo()) return { attempt: (await AttemptModel.create(attempt)).toObject() };
+  attempts = [...attempts, attempt];
+  return { attempt };
+}
+
+export async function coursesForUser(userId) {
+  if (usingMongo()) {
+    const rows = await EnrollmentModel.find({ user: userId }).lean();
+    const ids = rows.map((row) => row.course);
+    return CourseModel.find({ _id: { $in: ids } }).lean();
+  }
+  const ids = enrollments.filter((item) => item.user === userId).map((item) => item.course);
+  return courses.filter((course) => ids.includes(course._id));
 }
