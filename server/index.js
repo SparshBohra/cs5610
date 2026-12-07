@@ -5,6 +5,7 @@ import express from "express";
 import { connectDb, mongoStatus } from "./db.js";
 import * as data from "./data.js";
 import { seed } from "./data.js";
+import * as pazza from "./pazza.js";
 
 const assignment = {
   id: 1,
@@ -459,6 +460,240 @@ app.post(
       return;
     }
     res.json(result.attempt);
+  }),
+);
+
+const sendPazza = (res, result, missing = "Not found") => {
+  if (!result) {
+    res.status(404).json({ message: missing });
+    return;
+  }
+  if (result.error) {
+    res.status(400).json({ message: result.error });
+    return;
+  }
+  res.json(result.post || result);
+};
+
+app.get(
+  "/api/courses/:courseId/pazza",
+  wrap(async (req, res) => {
+    res.json(
+      await pazza.pazzaBoard(req.params.courseId, req.query.user, req.query.role),
+    );
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/pazza/posts",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.createPost(req.params.courseId, req.body));
+  }),
+);
+
+app.put(
+  "/api/pazza/posts/:id",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.updatePost(req.params.id, req.body));
+  }),
+);
+
+app.delete(
+  "/api/pazza/posts/:id",
+  wrap(async (req, res) => {
+    const ok = await pazza.deletePost(req.params.id, req.body);
+    if (!ok) {
+      res.status(400).json({ message: "Not allowed" });
+      return;
+    }
+    res.sendStatus(204);
+  }),
+);
+
+app.post(
+  "/api/pazza/posts/:id/view",
+  wrap(async (req, res) => {
+    const post = await pazza.viewPost(req.params.id, req.body?.user);
+    if (!post) {
+      res.status(404).json({ message: "Not found" });
+      return;
+    }
+    res.json(post);
+  }),
+);
+
+app.post(
+  "/api/pazza/posts/:id/answers",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.addAnswer(req.params.id, req.body));
+  }),
+);
+
+app.put(
+  "/api/pazza/posts/:id/answers/:answerId",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.updateAnswer(req.params.id, req.params.answerId, req.body));
+  }),
+);
+
+app.delete(
+  "/api/pazza/posts/:id/answers/:answerId",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.deleteAnswer(req.params.id, req.params.answerId, req.body));
+  }),
+);
+
+app.post(
+  "/api/pazza/posts/:id/followups",
+  wrap(async (req, res) => {
+    sendPazza(res, await pazza.addFollowup(req.params.id, req.body));
+  }),
+);
+
+app.put(
+  "/api/pazza/posts/:id/followups/:followupId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.updateFollowup(req.params.id, req.params.followupId, req.body),
+    );
+  }),
+);
+
+app.delete(
+  "/api/pazza/posts/:id/followups/:followupId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.deleteFollowup(req.params.id, req.params.followupId, req.body),
+    );
+  }),
+);
+
+app.post(
+  "/api/pazza/posts/:id/followups/:followupId/replies",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.addReply(req.params.id, req.params.followupId, req.body),
+    );
+  }),
+);
+
+app.put(
+  "/api/pazza/posts/:id/followups/:followupId/replies/:replyId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.updateReply(
+        req.params.id,
+        req.params.followupId,
+        req.params.replyId,
+        req.body,
+      ),
+    );
+  }),
+);
+
+app.delete(
+  "/api/pazza/posts/:id/followups/:followupId/replies/:replyId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.deleteReply(
+        req.params.id,
+        req.params.followupId,
+        req.params.replyId,
+        req.body,
+      ),
+    );
+  }),
+);
+
+app.post(
+  "/api/pazza/posts/:id/followups/:followupId/replies/:replyId/replies",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.addNestedReply(
+        req.params.id,
+        req.params.followupId,
+        req.params.replyId,
+        req.body,
+      ),
+    );
+  }),
+);
+
+app.put(
+  "/api/pazza/posts/:id/followups/:followupId/replies/:replyId/replies/:nestedId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.updateNestedReply(
+        req.params.id,
+        req.params.followupId,
+        req.params.replyId,
+        req.params.nestedId,
+        req.body,
+      ),
+    );
+  }),
+);
+
+app.delete(
+  "/api/pazza/posts/:id/followups/:followupId/replies/:replyId/replies/:nestedId",
+  wrap(async (req, res) => {
+    sendPazza(
+      res,
+      await pazza.deleteNestedReply(
+        req.params.id,
+        req.params.followupId,
+        req.params.replyId,
+        req.params.nestedId,
+        req.body,
+      ),
+    );
+  }),
+);
+
+app.post(
+  "/api/courses/:courseId/pazza/folders",
+  wrap(async (req, res) => {
+    const result = await pazza.addFolder(req.params.courseId, req.body);
+    if (result.error) {
+      res.status(400).json({ message: result.error });
+      return;
+    }
+    res.json(result.folder);
+  }),
+);
+
+app.put(
+  "/api/pazza/folders/:id",
+  wrap(async (req, res) => {
+    const result = await pazza.renameFolder(req.params.id, req.body);
+    if (!result) {
+      res.status(404).json({ message: "Not found" });
+      return;
+    }
+    if (result.error) {
+      res.status(400).json({ message: result.error });
+      return;
+    }
+    res.json(result.folder);
+  }),
+);
+
+app.delete(
+  "/api/pazza/folders",
+  wrap(async (req, res) => {
+    const result = await pazza.deleteFolders(req.body?.ids, req.body);
+    if (result.error) {
+      res.status(400).json({ message: result.error });
+      return;
+    }
+    res.sendStatus(204);
   }),
 );
 

@@ -6,7 +6,8 @@ import { useCoursesStore } from "../../store/coursesStore";
 const SECTION_LABEL: Record<string, string> = {
   home: "Home",
   modules: "Modules",
-  piazza: "Piazza",
+  piazza: "Pazza",
+  pazza: "Pazza",
   zoom: "Zoom",
   assignments: "Assignments",
   quizzes: "Quizzes",
