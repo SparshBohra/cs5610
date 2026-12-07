@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { serverUrl } from "@/lib/serverUrl";
 
-export default function Labs() {
+export default async function Labs() {
+  const http = await serverUrl();
   return (
     <div id="wd-labs">
       <h1 className="mb-4 text-3xl font-semibold">Labs</h1>
@@ -26,9 +28,35 @@ export default function Labs() {
           </Link>
         </li>
         <li>
+          <Link href="/labs/lab5" className="text-red-600 no-underline">
+            Lab 5
+          </Link>
+        </li>
+        <li>
           <Link href="/dashboard" className="text-red-600 no-underline">
             Kambaz
           </Link>
+        </li>
+        <li>
+          <a
+            href="https://github.com/SparshBohra/cs5610"
+            className="text-red-600 no-underline"
+          >
+            GitHub
+          </a>
+        </li>
+        <li>
+          <a
+            href="https://github.com/SparshBohra/cs5610/tree/a5/server"
+            className="text-red-600 no-underline"
+          >
+            Server GitHub
+          </a>
+        </li>
+        <li>
+          <a href={http} className="text-red-600 no-underline">
+            HTTP Server
+          </a>
         </li>
       </ul>
     </div>

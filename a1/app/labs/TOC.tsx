@@ -13,7 +13,7 @@ const LINKS = [
   { href: "/dashboard", id: "wd-kambaz-link", label: "Kambaz" },
 ] as const;
 
-export default function TOC() {
+export default function TOC({ serverUrl }: { serverUrl: string }) {
   const pathname = usePathname() ?? "";
   // mark the lab we are on so it looks highlited
   return (
@@ -51,6 +51,28 @@ export default function TOC() {
           rel="noreferrer"
         >
           GitHub
+        </a>
+      </li>
+      <li>
+        <a
+          href="https://github.com/SparshBohra/cs5610/tree/a5/server"
+          id="wd-server-github"
+          className="text-red-600 no-underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Server GitHub
+        </a>
+      </li>
+      <li>
+        <a
+          href={serverUrl}
+          id="wd-server"
+          className="text-red-600 no-underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          HTTP Server
         </a>
       </li>
     </ul>

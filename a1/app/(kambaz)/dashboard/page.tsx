@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CourseCard from "./CourseCard";
 import {
   emptyCourse,
@@ -10,9 +10,14 @@ import {
 
 export default function Dashboard() {
   const courses = useCoursesStore((state) => state.courses);
+  const loadCourses = useCoursesStore((state) => state.loadCourses);
   const addCourse = useCoursesStore((state) => state.addCourse);
   const updateCourse = useCoursesStore((state) => state.updateCourse);
   const [course, setCourse] = useState<Course>(emptyCourse);
+
+  useEffect(() => {
+    loadCourses().catch(() => {});
+  }, [loadCourses]);
 
   return (
     <div id="wd-dashboard">

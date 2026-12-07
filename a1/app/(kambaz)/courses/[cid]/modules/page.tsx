@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import Module from "./Module";
 import Lesson from "./Lesson";
@@ -10,6 +11,12 @@ import { useModulesStore } from "../../../store/modulesStore";
 export default function Modules() {
   const { cid } = useParams();
   const modules = useModulesStore((state) => state.modules);
+  const loadModules = useModulesStore((state) => state.loadModules);
+
+  useEffect(() => {
+    if (!cid) return;
+    loadModules(String(cid)).catch(() => {});
+  }, [cid, loadModules]);
   const deleteModule = useModulesStore((state) => state.deleteModule);
   const updateModule = useModulesStore((state) => state.updateModule);
   const editModule = useModulesStore((state) => state.editModule);
