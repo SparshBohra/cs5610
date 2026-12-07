@@ -5,16 +5,16 @@ import { useRouter } from "next/navigation";
 import { useAccountContext, type User } from "../AccountContext";
 
 export default function Profile() {
-  const { currentUser } = useAccountContext();
+  const { currentUser, ready } = useAccountContext();
   const router = useRouter();
 
   useEffect(() => {
-    if (!currentUser) {
+    if (ready && !currentUser) {
       router.push("/account/signin");
     }
-  }, [currentUser, router]);
+  }, [ready, currentUser, router]);
 
-  if (!currentUser) return null;
+  if (!ready || !currentUser) return null;
   return <ProfileForm key={currentUser._id} user={currentUser} />;
 }
 

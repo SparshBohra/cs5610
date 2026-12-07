@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { segment: "home", id: "wd-course-home-link", label: "Home" },
   { segment: "modules", id: "wd-course-modules-link", label: "Modules" },
-  { segment: "piazza", id: "wd-course-piazza-link", label: "Piazza" },
+  { segment: "pazza", id: "wd-course-piazza-link", label: "Pazza" },
   { segment: "zoom", id: "wd-course-zoom-link", label: "Zoom" },
   { segment: "assignments", id: "wd-course-assignments-link", label: "Assignments" },
   { segment: "quizzes", id: "wd-course-quizzes-link", label: "Quizzes" },
