@@ -40,15 +40,15 @@ export function createModule(
   courseId: string,
   body: { _id?: string; name?: string; description?: string },
 ) {
-  const module = {
+  const created = {
     _id: body._id || String(Date.now()),
     name: body.name || "New Module",
     description: body.description || "",
     course: courseId,
     lessons: [],
   };
-  modules = [...modules, module as CourseModule];
-  return module;
+  modules = [...modules, created as CourseModule];
+  return created;
 }
 
 export function updateModule(id: string, body: { name?: string; description?: string }) {
