@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+body {
+  background: #f3ecdf;
+  color: #1c1915;
+}
+
+a {
+  color: inherit;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
