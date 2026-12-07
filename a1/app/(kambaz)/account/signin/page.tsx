@@ -91,6 +91,11 @@ export default function Signin() {
           Sign up
         </Link>
       </p>
+      <p className="mt-2">
+        <Link href="/credits" className="text-red-600 no-underline">
+          Project team
+        </Link>
+      </p>
     </div>
   );
 }
