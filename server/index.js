@@ -6,6 +6,7 @@ import { connectDb, mongoStatus } from "./db.js";
 import * as data from "./data.js";
 import { seed } from "./data.js";
 import * as pazza from "./pazza.js";
+import * as openApp from "./open.js";
 
 const assignment = {
   id: 1,
@@ -693,6 +694,146 @@ app.delete(
       res.status(400).json({ message: result.error });
       return;
     }
+    res.sendStatus(204);
+  }),
+);
+
+const sendOpen = (res, result) => {
+  if (!result) {
+    res.status(404).json({ message: "Not found" });
+    return;
+  }
+  if (result.error) {
+    res.status(400).json({ message: result.error });
+    return;
+  }
+  res.json(result.user || result.review || result.bookmark || result.follow || result);
+};
+
+app.post(
+  "/api/open/register",
+  wrap(async (req, res) => {
+    sendOpen(res, await openApp.register(req.body));
+  }),
+);
+
+app.post(
+  "/api/open/login",
+  wrap(async (req, res) => {
+    const result = await openApp.login(req.body);
+    if (result.error) {
+      res.status(401).json({ message: result.error });
+      return;
+    }
+    res.json(result.user);
+  }),
+);
+
+app.get(
+  "/api/open/home",
+  wrap(async (req, res) => {
+    res.json(await openApp.home(req.query.user));
+  }),
+);
+
+app.get(
+  "/api/open/search",
+  wrap(async (req, res) => {
+    res.json(await openApp.searchMovies(req.query.criteria || req.query.term));
+  }),
+);
+
+app.get(
+  "/api/open/movies/:id",
+  wrap(async (req, res) => {
+    const movie = await openApp.movieDetails(req.params.id);
+    if (!movie) {
+      res.status(404).json({ message: "Song not found" });
+      return;
+    }
+    const bundle = await openApp.movieBundle(req.params.id);
+    const saved = req.query.user
+      ? await openApp.bookmarksFor(req.query.user, req.params.id)
+      : false;
+    res.json({ movie, reviews: bundle.reviews, saved });
+  }),
+);
+
+app.get(
+  "/api/open/users/:id",
+  wrap(async (req, res) => {
+    const profile = await openApp.getProfile(req.params.id, req.query.viewer);
+    if (!profile) {
+      res.status(404).json({ message: "Not found" });
+      return;
+    }
+    res.json(profile);
+  }),
+);
+
+app.put(
+  "/api/open/users/:id",
+  wrap(async (req, res) => {
+    sendOpen(res, await openApp.updateProfile(req.params.id, req.body));
+  }),
+);
+
+app.get(
+  "/api/open/reviews",
+  wrap(async (req, res) => {
+    res.json(await openApp.listReviews());
+  }),
+);
+
+app.post(
+  "/api/open/reviews",
+  wrap(async (req, res) => {
+    sendOpen(res, await openApp.addReview(req.body));
+  }),
+);
+
+app.delete(
+  "/api/open/reviews/:id",
+  wrap(async (req, res) => {
+    const result = await openApp.deleteReview(req.params.id, req.body);
+    if (!result) {
+      res.status(404).json({ message: "Not found" });
+      return;
+    }
+    if (result.error) {
+      res.status(400).json({ message: result.error });
+      return;
+    }
+    res.sendStatus(204);
+  }),
+);
+
+app.post(
+  "/api/open/bookmarks",
+  wrap(async (req, res) => {
+    sendOpen(res, await openApp.addBookmark(req.body));
+  }),
+);
+
+app.delete(
+  "/api/open/bookmarks/:movieId",
+  wrap(async (req, res) => {
+    await openApp.removeBookmark(req.params.movieId, req.body?.user);
+    res.sendStatus(204);
+  }),
+);
+
+app.post(
+  "/api/open/follows",
+  wrap(async (req, res) => {
+    sendOpen(res, await openApp.follow(req.body));
+  }),
+);
+
+app.delete(
+  "/api/open/follows/:id",
+  wrap(async (req, res) => {
+    await openApp.unfollow(req.body?.user, req.params.id);
     res.sendStatus(204);
   }),
 );
