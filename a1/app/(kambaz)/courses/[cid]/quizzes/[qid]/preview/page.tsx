@@ -45,10 +45,42 @@ export default function QuizPreview() {
   }, [qid, currentUser, faculty]);
 
   useEffect(() => {
-    if (result || seconds === null || !unlocked) return;
-    if (seconds <= 0) return;
-    const timer = setTimeout(() => setSeconds((value) => (value === null ? value : value - 1)), 1000);
-    return () => clearTimeout(timer);
+    if (result || seconds === null || !unlocked || !quiz) return;
+    if (seconds > 0) {
+      const timer = setTimeout(
+        () => setSeconds((value) => (value === null ? value : value - 1)),
+        1000,
+      );
+      return () => clearTimeout(timer);
+    }
+    const payload = quiz.questions.map((question) => ({
+      questionId: question._id,
+      value: answers[question._id] ?? "",
+    }));
+    if (faculty || !currentUser) {
+      const local = gradeLocally(quiz.questions, payload);
+      setResult({
+        _id: "preview",
+        quiz: quiz._id,
+        user: currentUser?._id || "",
+        score: local.score,
+        possible: local.possible,
+        submittedAt: new Date().toISOString(),
+        answers: local.answers,
+      });
+      return;
+    }
+    fetch(`${apiBase()}/api/quizzes/${qid}/attempts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user: currentUser._id, answers: payload }),
+    })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) setMessage(body.error || "Could not submit");
+        else setResult(body as Attempt);
+      })
+      .catch(() => {});
   }, [seconds, result, unlocked]);
 
   if (!quiz) return <p>Loading quiz...</p>;
@@ -88,12 +120,6 @@ export default function QuizPreview() {
     }
     setResult(body as Attempt);
   };
-
-  useEffect(() => {
-    if (seconds === 0 && !result && unlocked) {
-      submit().catch(() => {});
-    }
-  }, [seconds]);
 
   return (
     <div id="wd-quiz-preview" className="max-w-3xl">
